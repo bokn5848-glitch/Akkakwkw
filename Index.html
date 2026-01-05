@@ -2,71 +2,127 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>Đua Xe Không Server</title>
-
+<title>Đối Kháng 1vs1</title>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-
 <style>
-body { background:#222; color:white; text-align:center; }
-#road { width:300px; height:500px; background:#555; margin:auto; position:relative; }
-.car { width:40px; height:60px; position:absolute; border-radius:6px; }
-.me { background:red; }
-.other { background:blue; }
+body{background:#222;color:#fff;text-align:center;font-family:sans-serif}
+#login,#game{max-width:420px;margin:10px auto}
+#arena{width:400px;height:260px;background:#444;margin:auto;position:relative}
+.player{width:40px;height:40px;position:absolute;border-radius:6px}
+.me{background:red}.other{background:blue}
+.bar{width:180px;height:10px;background:#555;margin:5px auto}
+.hp{height:10px;background:lime}
+input,button{padding:6px;margin:4px}
+.hidden{display:none}
 </style>
 </head>
 <body>
 
-<h3>Đua Xe Online (KHÔNG server)</h3>
-<p>ID của bạn: <span id="myId">...</span></p>
-<input id="connectId" placeholder="Nhập ID bạn bè">
-<button onclick="connect()">Kết nối</button>
+<div id="login">
+  <h3>Đăng nhập</h3>
+  <input id="name" placeholder="Tên của bạn">
+  <div>
+    <button onclick="startBot()">🤖 Chơi với BOT</button>
+  </div>
+  <hr>
+  <p>ID của bạn: <b id="myId">...</b></p>
+  <input id="peerId" placeholder="Nhập ID bạn bè">
+  <button onclick="startHuman()">👥 Chơi với người</button>
+</div>
 
-<div id="road"></div>
+<div id="game" class="hidden">
+  <h3 id="title"></h3>
+  <div class="bar"><div id="hpMe" class="hp"></div></div>
+  <div class="bar"><div id="hpOther" class="hp"></div></div>
+  <div id="arena"></div>
+</div>
 
 <script>
-const peer = new Peer();
-let conn;
-let pos = { x:130, y:400 };
-let otherPos = null;
-const road = document.getElementById("road");
+/* ====== CHUNG ====== */
+const arena=document.getElementById("arena");
+let me={x:40,y:110,hp:100,name:""};
+let other={x:320,y:110,hp:100,name:""};
+let mode="bot"; // bot | human
 
-peer.on("open", id => {
-  document.getElementById("myId").innerText = id;
-});
-
-peer.on("connection", c => {
-  conn = c;
-  conn.on("data", d => otherPos = d);
-});
-
-function connect(){
-  conn = peer.connect(document.getElementById("connectId").value);
-  conn.on("data", d => otherPos = d);
+function showGame(title){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  document.getElementById("title").innerText=title;
+  draw();
 }
 
-document.addEventListener("keydown", e=>{
-  if(e.key==="ArrowLeft") pos.x-=10;
-  if(e.key==="ArrowRight") pos.x+=10;
-  if(e.key==="ArrowUp") pos.y-=10;
-  if(e.key==="ArrowDown") pos.y+=10;
-  if(conn) conn.send(pos);
+/* ====== BOT MODE ====== */
+let botTimer=null;
+function startBot(){
+  me.name=document.getElementById("name").value||"Bạn";
+  mode="bot";
+  showGame("Đối kháng với BOT");
+  botTimer=setInterval(botAI,400);
+}
+function botAI(){
+  // BOT di chuyển đơn giản + đánh khi gần
+  other.x += (me.x>other.x?10:-10);
+  if(Math.abs(me.x-other.x)<40 && Math.abs(me.y-other.y)<40){
+    me.hp=Math.max(0,me.hp-5);
+  }
+  draw();
+}
+
+/* ====== HUMAN MODE (PeerJS) ====== */
+const peer=new Peer();
+let conn=null;
+
+peer.on("open",id=>{
+  document.getElementById("myId").innerText=id;
+});
+peer.on("connection",c=>{
+  conn=c;
+  conn.on("data",d=>{ other=d; draw(); });
+});
+
+function startHuman(){
+  me.name=document.getElementById("name").value||"Bạn";
+  mode="human";
+  const id=document.getElementById("peerId").value;
+  if(id){
+    conn=peer.connect(id);
+    conn.on("data",d=>{ other=d; draw(); });
+  }
+  showGame("Đối kháng với Người");
+}
+
+/* ====== ĐIỀU KHIỂN ====== */
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft") me.x-=10;
+  if(e.key==="ArrowRight") me.x+=10;
+  if(e.key==="ArrowUp") me.y-=10;
+  if(e.key==="ArrowDown") me.y+=10;
+  if(e.key===" " && hit()){
+    other.hp=Math.max(0,other.hp-10);
+  }
+  if(mode==="human" && conn) conn.send(me);
   draw();
 });
 
-function draw(){
-  road.innerHTML="";
-  drawCar(pos,"me");
-  if(otherPos) drawCar(otherPos,"other");
+function hit(){
+  return Math.abs(me.x-other.x)<40 && Math.abs(me.y-other.y)<40;
 }
 
-function drawCar(p,cls){
+/* ====== VẼ ====== */
+function draw(){
+  arena.innerHTML="";
+  drawP(me,"me"); drawP(other,"other");
+  document.getElementById("hpMe").style.width=me.hp*1.8+"px";
+  document.getElementById("hpOther").style.width=other.hp*1.8+"px";
+  if(me.hp<=0) alert("Bạn thua!");
+  if(other.hp<=0) alert("Bạn thắng!");
+}
+function drawP(p,cls){
   const d=document.createElement("div");
-  d.className="car "+cls;
-  d.style.left=p.x+"px";
-  d.style.top=p.y+"px";
-  road.appendChild(d);
+  d.className="player "+cls;
+  d.style.left=p.x+"px"; d.style.top=p.y+"px";
+  arena.appendChild(d);
 }
 </script>
-
 </body>
 </html>
