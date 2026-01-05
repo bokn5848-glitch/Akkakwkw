@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Đua Xe Không Server</title>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+<style>
+body { background:#222; color:white; text-align:center; }
+#road { width:300px; height:500px; background:#555; margin:auto; position:relative; }
+.car { width:40px; height:60px; position:absolute; border-radius:6px; }
+.me { background:red; }
+.other { background:blue; }
+</style>
+</head>
+<body>
+
+<h3>Đua Xe Online (KHÔNG server)</h3>
+<p>ID của bạn: <span id="myId">...</span></p>
+<input id="connectId" placeholder="Nhập ID bạn bè">
+<button onclick="connect()">Kết nối</button>
+
+<div id="road"></div>
+
+<script>
+const peer = new Peer();
+let conn;
+let pos = { x:130, y:400 };
+let otherPos = null;
+const road = document.getElementById("road");
+
+peer.on("open", id => {
+  document.getElementById("myId").innerText = id;
+});
+
+peer.on("connection", c => {
+  conn = c;
+  conn.on("data", d => otherPos = d);
+});
+
+function connect(){
+  conn = peer.connect(document.getElementById("connectId").value);
+  conn.on("data", d => otherPos = d);
+}
+
+document.addEventListener("keydown", e=>{
+  if(e.key==="ArrowLeft") pos.x-=10;
+  if(e.key==="ArrowRight") pos.x+=10;
+  if(e.key==="ArrowUp") pos.y-=10;
+  if(e.key==="ArrowDown") pos.y+=10;
+  if(conn) conn.send(pos);
+  draw();
+});
+
+function draw(){
+  road.innerHTML="";
+  drawCar(pos,"me");
+  if(otherPos) drawCar(otherPos,"other");
+}
+
+function drawCar(p,cls){
+  const d=document.createElement("div");
+  d.className="car "+cls;
+  d.style.left=p.x+"px";
+  d.style.top=p.y+"px";
+  road.appendChild(d);
+}
+</script>
+
+</body>
+</html>
